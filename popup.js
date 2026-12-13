@@ -27,6 +27,7 @@ const FOD_IMAGES = {
     "OREO® Cookie Overload": "images/img-Oreo-Overload.avif",
     "Pumpkin Pecan": "images/img-pumpkin-pecan.avif",
     "Raspberry Cheesecake": "images/img-Raspberry-Cheesecake.Waffle-Cone.avif",
+    "Raspberry Cream": "images/img-raspberry-cream.avif",
     "Really Reese's": "images/img-Really-Reeses.Cake-Cone.avif",
     "Salted Double Caramel Pecan": "images/img-Salted-Double-Caramel-Pecan.Cake-Cone.avif",
     "Snickers Swirl": "images/img-Snicker-Swirl.avif",
@@ -58,7 +59,7 @@ for (const flavor in FOD_IMAGES) {
 document.addEventListener("DOMContentLoaded", async () => {
     chrome.storage.sync.get({ locations: [] }, async (data) => {
         locations = (data.locations || []).map(normalizeLocation);
-        
+
         if (locations.length === 0) {
             document.getElementById("locationNav").style.display = "none";
             document.getElementById("flavorContent").style.display = "none";
