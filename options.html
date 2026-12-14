@@ -430,6 +430,13 @@
         <p class="header-desc">Search and manage your saved restaurant locations.</p>
     </header>
 
+    <!-- Site access banner (shown only when culvers.com access is missing, e.g. in Firefox) -->
+    <div id="accessBanner" class="card" style="display: none; border-color: var(--primary); background: var(--primary-subtle);">
+        <h2 class="card-title">Allow access to culvers.com</h2>
+        <p class="card-desc">This extension needs permission to read culvers.com to look up restaurants and today's flavor.</p>
+        <button id="grantAccessBtn" class="btn btn-primary">Allow Access</button>
+    </div>
+
     <!-- Search Section -->
     <div class="card">
         <h2 class="card-title">Find Locations</h2>

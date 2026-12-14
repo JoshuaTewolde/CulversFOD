@@ -3,7 +3,24 @@ let savedLocations = [];
 let debounceTimer = null;
 let draggedItemIndex = null;
 
+const CULVERS_ORIGINS = { origins: ["https://www.culvers.com/*"] };
+
+// Show the access banner when culvers.com access is missing (Firefox lets users
+// withhold or revoke host permissions). request() must run from a click.
+async function setupAccessBanner() {
+    const banner = document.getElementById("accessBanner");
+    const hasAccess = await chrome.permissions.contains(CULVERS_ORIGINS);
+    banner.style.display = hasAccess ? "none" : "block";
+
+    document.getElementById("grantAccessBtn").addEventListener("click", async () => {
+        const granted = await chrome.permissions.request(CULVERS_ORIGINS);
+        if (granted) banner.style.display = "none";
+    });
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
+    setupAccessBanner();
+
     // 1. Load offline locations database
     try {
         const res = await fetch("locations.json");

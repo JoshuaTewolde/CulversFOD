@@ -56,9 +56,24 @@ for (const flavor in FOD_IMAGES) {
     img.src = FOD_IMAGES[flavor];
 }
 
+const CULVERS_ORIGINS = { origins: ["https://www.culvers.com/*"] };
+
 document.addEventListener("DOMContentLoaded", async () => {
     chrome.storage.sync.get({ locations: [] }, async (data) => {
         locations = (data.locations || []).map(normalizeLocation);
+
+        // Firefox lets users withhold or revoke site access; without it every fetch fails.
+        // The grant itself happens on the options page, because Firefox closes the
+        // popup when a permission prompt opens.
+        const hasAccess = await chrome.permissions.contains(CULVERS_ORIGINS);
+        if (!hasAccess) {
+            document.getElementById("locationNav").style.display = "none";
+            document.getElementById("flavorContent").style.display = "none";
+            document.getElementById("popupFooter").style.display = "none";
+            document.getElementById("emptyState").style.display = "none";
+            document.getElementById("accessState").style.display = "flex";
+            return;
+        }
 
         if (locations.length === 0) {
             document.getElementById("locationNav").style.display = "none";

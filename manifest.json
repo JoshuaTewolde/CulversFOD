@@ -8,13 +8,29 @@
     "https://www.culvers.com/*"
   ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "scripts": ["background.js"]
+  },
+  "icons": {
+    "16": "images/icon16.png",
+    "48": "images/icon48.png",
+    "128": "images/icon128.png"
   },
   "action": {
     "default_popup": "popup.html",
     "default_icon": {
-      "16": "images/icon16.png"
+      "16": "images/icon16.png",
+      "32": "images/icon32.png"
     }
   },
-  "options_page": "options.html"
+  "options_page": "options.html",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "{f7b3eca8-4fdc-483f-bbb6-09cc78edd478}",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["locationInfo"]
+      }
+    }
+  }
 }
