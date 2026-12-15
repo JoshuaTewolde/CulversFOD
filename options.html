@@ -399,6 +399,95 @@
             border-top: 1px solid var(--border);
         }
 
+        /* Flavor alerts */
+        .field-label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin: 16px 0 8px;
+        }
+
+        .field-label .hint {
+            font-weight: 400;
+            color: var(--text-muted);
+        }
+
+        .text-input {
+            width: 100%;
+            padding: 9px 12px;
+            font-size: 14px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            outline: none;
+            color: var(--text);
+            background: #ffffff;
+        }
+
+        .text-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(0, 86, 150, 0.12);
+        }
+
+        .choice-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .choice {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 10px;
+            font-size: 13px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            user-select: none;
+            color: var(--text-secondary);
+        }
+
+        .choice:has(input:checked) {
+            border-color: var(--primary);
+            background: var(--primary-subtle);
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .choice:has(input:disabled:not(:checked)) {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .choice input {
+            accent-color: var(--primary);
+            margin: 0;
+        }
+
+        .other-flavor-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .alerts-consent {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin: 16px 0 12px;
+            line-height: 1.5;
+        }
+
+        .alerts-status {
+            font-size: 13px;
+            margin-top: 10px;
+            color: var(--text-secondary);
+        }
+
+        .alerts-status.error {
+            color: var(--danger);
+        }
+
         .toast {
             position: fixed;
             bottom: 20px;
@@ -487,10 +576,42 @@
             No locations saved yet. Use the search above to add your local Culver's.
         </div>
     </div>
+
+    <!-- Flavor Alerts Section (hidden until NEWSLETTER_API_URL is set in newsletter-config.js) -->
+    <div id="alertsCard" class="card" style="display: none;">
+        <h2 class="card-title">Flavor Alerts</h2>
+        <p class="card-desc">Get an email when a flavor you love is coming up at your Culver's. Optional, and only if you sign up here.</p>
+
+        <form id="alertsForm" novalidate>
+            <label class="field-label" for="alertsEmail">Email</label>
+            <input type="email" id="alertsEmail" class="text-input" placeholder="you@example.com" autocomplete="email" maxlength="254" required>
+
+            <span class="field-label">Locations <span class="hint">(up to 3, from your saved locations)</span></span>
+            <div id="alertsLocations" class="choice-list"></div>
+            <div id="alertsNoLocations" class="card-desc" style="display: none; margin: 0;">Save a location above first.</div>
+
+            <span class="field-label">Flavors <span class="hint" id="alertsFlavorCount">(up to 5)</span></span>
+            <div id="alertsFlavors" class="choice-list"></div>
+            <div class="other-flavor-row">
+                <input type="text" id="alertsOtherFlavor" class="text-input" placeholder="Another flavor, e.g. OREO Reese's Cheesecake" maxlength="80">
+                <button type="button" id="alertsAddFlavor" class="btn btn-secondary">Add</button>
+            </div>
+
+            <p class="alerts-consent">
+                By signing up, your email address, chosen locations and flavors are sent to the Culver's FOD alert server
+                and used only to send these alerts. We'll email you a link to confirm. Every alert has an unsubscribe link,
+                which deletes your email address.
+            </p>
+            <button type="submit" id="alertsSubmit" class="btn btn-primary">Sign Up for Alerts</button>
+            <div id="alertsStatus" class="alerts-status" role="status"></div>
+        </form>
+    </div>
 </div>
 
 <div id="toast" class="toast"></div>
 
 <script src="options.js"></script>
+<script src="newsletter-config.js"></script>
+<script src="alerts.js"></script>
 </body>
 </html>

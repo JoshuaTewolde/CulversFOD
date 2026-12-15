@@ -29,7 +29,8 @@
       "id": "{f7b3eca8-4fdc-483f-bbb6-09cc78edd478}",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
-        "required": ["locationInfo"]
+        "required": ["locationInfo"],
+        "optional": ["personallyIdentifyingInfo"]
       }
     }
   }

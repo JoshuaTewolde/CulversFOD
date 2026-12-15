@@ -1,0 +1,32 @@
+# Cloudflare Worker for Culver's FOD flavor alerts. See README.md for setup.
+name = "culversfod-alerts"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Hourly: refresh flavor calendars in batches, then send alerts after SEND_START_HOUR.
+[triggers]
+crons = ["17 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "culversfod-alerts"
+database_id = "REPLACE_WITH_ID_FROM_wrangler_d1_create"
+
+[vars]
+# Set to the Worker's public URL once deployed, e.g. https://culversfod-alerts.<you>.workers.dev
+PUBLIC_BASE_URL = ""
+FROM_EMAIL = "alerts@REPLACE-WITH-YOUR-DOMAIN"
+FROM_NAME = "Culver's FOD"
+# Nothing is really sent until this is "false" and BREVO_API_KEY is set.
+DRY_RUN = "true"
+TIME_ZONE = "America/Chicago"
+DAILY_EMAIL_LIMIT = "290"
+CONFIRM_RESERVE = "40"
+LOOKAHEAD_DAYS = "7"
+FETCH_BATCH = "15"
+EMAIL_BATCH = "20"
+SEND_START_HOUR = "8"
+
+# Secrets (set with `npx wrangler secret put NAME`, never put them in this file):
+#   TOKEN_SECRET   random string, 32+ characters, signs confirm/unsubscribe links
+#   BREVO_API_KEY  from Brevo > SMTP & API > API keys
