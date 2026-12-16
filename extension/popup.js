@@ -1,4 +1,4 @@
-import { fetchRestaurant, upcoming, flavorKey, slugOf, restaurantUrl } from "./lib/core/index.js";
+import { fetchRestaurant, upcoming, flavorKey, slugOf, restaurantUrl, closedMessage } from "./lib/core/index.js";
 
 let locations = [];
 let currentIndex = 0;
@@ -155,7 +155,8 @@ async function loadFlavor(index) {
         if (!todayFlavor) {
             flavorName = "Flavor of the Day";
         } else if (todayFlavor.closed) {
-            flavorName = todayFlavor.note ? `Closed today: ${todayFlavor.note}` : "Closed today";
+            const message = closedMessage(todayFlavor);
+            flavorName = message === "Closed" ? "Closed today" : message;
         } else {
             flavorName = todayFlavor.name;
             // Bundled photos load instantly; Culver's CDN image covers new flavors.

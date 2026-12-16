@@ -1,6 +1,16 @@
 // Minimal iCalendar (RFC 5545) writer for the flavor calendar feed.
 
+import { closedMessage } from "@culversfod/core";
+
 const encoder = new TextEncoder();
+
+// "Culver's closed", "Culver's closed: Merry Christmas!", "Culver's: Restaurant Coming Soon!"
+function closedSummary(f) {
+    const message = closedMessage(f);
+    return message === "Closed" ? "Culver's closed"
+        : message.startsWith("Closed: ") ? `Culver's closed: ${message.slice(8)}`
+        : `Culver's: ${message}`;
+}
 
 function escapeText(s) {
     return String(s).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
@@ -52,7 +62,7 @@ export function flavorCalendar(restaurant, flavors, { name, now = new Date() } =
         .filter(Boolean).join(", ");
 
     for (const f of flavors) {
-        const summary = f.closed ? `Culver's closed${f.note ? `: ${f.note}` : ""}` : `🍦 ${f.name}`;
+        const summary = f.closed ? closedSummary(f) : `🍦 ${f.name}`;
         const description = [f.closed ? null : f.description, restaurant.url].filter(Boolean).join("\n\n");
         lines.push(
             "BEGIN:VEVENT",

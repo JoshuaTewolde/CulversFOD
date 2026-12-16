@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-    parseRestaurantPage, parseLocatorResponse, flavorKey, slugOf, todayAt, addDays,
+    parseRestaurantPage, parseLocatorResponse, flavorKey, slugOf, todayAt, addDays, isClosedFlavor,
     upcoming, matchFavorites, locatorUrl, fetchRestaurant, NotFoundError, ParseError, parseSitemapRestaurants, WrongRestaurantError,
 } from "../src/index.js";
 
@@ -59,6 +59,26 @@ test("parseRestaurantPage reads restaurant and merged, sorted flavors", () => {
 test("parseRestaurantPage rejects pages without data", () => {
     assert.throws(() => parseRestaurantPage("<html></html>"), ParseError);
     assert.throws(() => parseRestaurantPage(page({})), ParseError);
+});
+
+test("\"z *\" placeholder entries are closed days with a note", () => {
+    const { flavors } = parseRestaurantPage(page({
+        restaurantDetails: { ...details, flavors: [], hoursOverrides: [] },
+        restaurantCalendar: { flavors: [
+            { onDate: "2026-12-20T00:00:00", title: "z *Restaurant Coming Soon!", urlSlug: "coming-soon", image: { src: "x.png" } },
+            { onDate: "2026-12-21T00:00:00", title: "z *Closed Today for Remodel!", urlSlug: "remodel", image: { src: "x.png" } },
+            { onDate: "2026-12-22T00:00:00", title: "z *Restaurant Closed Today", urlSlug: "restaurant-closed", image: { src: "x.png" } },
+            { onDate: "2026-12-23T00:00:00", title: "Zebra Fudge", urlSlug: "zebra-fudge", image: { src: "z.png" } },
+        ] },
+    }));
+    assert.deepEqual(flavors.map(f => [f.date, f.closed, f.name, f.note ?? null]), [
+        ["2026-12-20", true, null, "Restaurant Coming Soon!"],
+        ["2026-12-21", true, null, "Closed Today for Remodel!"],
+        ["2026-12-22", true, null, null],
+        ["2026-12-23", false, "Zebra Fudge", null],
+    ]);
+    assert.equal(isClosedFlavor("z*Anything"), true);
+    assert.equal(isClosedFlavor("Zesty Lemon"), false);
 });
 
 test("relative image paths get the CDN origin", () => {

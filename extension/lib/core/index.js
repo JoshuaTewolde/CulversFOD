@@ -43,9 +43,31 @@ export function flavorKey(name) {
         .replace(/&/g, "and").toLowerCase().replace(/[^a-z0-9]+/g, "");
 }
 
-// Culver's marks closed days with a fake flavor, e.g. "z *Restaurant Closed Today".
+// Culver's marks days without a flavor with placeholder "flavors" whose names
+// start with "z *": "z *Restaurant Closed Today", "z *Restaurant Coming Soon!",
+// "z *Closed Today for Remodel!" ... All of them count as closed.
+const PLACEHOLDER = /^\s*z\s*\*\s*/i;
+
 export function isClosedFlavor(name, urlSlug) {
-    return urlSlug === "restaurant-closed" || /restaurant\s+closed/i.test(String(name || ""));
+    const text = String(name || "");
+    return urlSlug === "restaurant-closed" || PLACEHOLDER.test(text) || /restaurant\s+closed/i.test(text);
+}
+
+// The message in a placeholder worth showing ("Restaurant Coming Soon!"), or
+// null for plain closures and real flavors.
+export function placeholderNote(name) {
+    const text = String(name || "");
+    if (!PLACEHOLDER.test(text)) return null;
+    const note = text.replace(PLACEHOLDER, "").trim();
+    return /^restaurant\s+closed(\s+today)?\.?$/i.test(note) || !note ? null : note;
+}
+
+// How to describe a closed day: "Closed", "Closed: Merry Christmas!", or a
+// notice that already says what's happening ("Restaurant Coming Soon!").
+export function closedMessage(entry) {
+    const note = entry?.note?.trim();
+    if (!note) return "Closed";
+    return /closed|coming soon|remodel|opening/i.test(note) ? note : `Closed: ${note}`;
 }
 
 function imageUrl(src) {
@@ -92,7 +114,7 @@ export class ParseError extends Error {
 
 function flavorEntry(date, name, urlSlug, description, image) {
     const closed = isClosedFlavor(name, urlSlug);
-    return {
+    const entry = {
         date,
         closed,
         name: closed ? null : String(name).trim(),
@@ -100,6 +122,9 @@ function flavorEntry(date, name, urlSlug, description, image) {
         description: closed ? null : (description || null),
         image: closed ? null : imageUrl(image),
     };
+    const note = closed && placeholderNote(name);
+    if (note) entry.note = note;
+    return entry;
 }
 
 // Reads a restaurant page (culvers.com/restaurants/<slug>, any tab) into
