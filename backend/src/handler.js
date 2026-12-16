@@ -1,5 +1,5 @@
 // Request routing for the API, independent of Cloudflare so it can be tested in Node.
-// See ../API.md for the endpoints.
+// Endpoints are the routes in handle() below.
 
 import {
     fetchRestaurant, searchRestaurants, upcoming, matchFavorites, addDays, slugOf,
