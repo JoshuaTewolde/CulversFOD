@@ -1,3 +1,12 @@
+**ROADMAP:**
+1. Infrastructure (the core functionality that all of the other steps/consumers will use)
+2. Website and pwa web app --- i.e. the landing page --- culversfod.com
+3. Polish the extensions (they are all the same extension with minor differences between Chrome/Firefox/Edge) and publish to their respective web stores (it is already publsihed on Chrome)
+4. Windows tray app (will probably build with Tauri so that I can deploy the same tray app in Windows/Mac/Linux). Ideally would like to publish on Microsoft Store also, but downloads will probably route thru github otherwise.
+5. Android widgets (and the app that goes with it, and required play store registration) -- I think $99/yr to publish an iOS app is too high a price for ice cream (that is the cost of 40 culvers small custards almost) so to the extent that we have iOS support (at least at the beginning) it will probably be a pwa web app. 
+6. Discord bot (and maybe Slack bot also)
+
+
 **Calling all Culver's Ice Cream Lovers...**
 Track your favorite Culver's Fresh Frozen Custard Flavor of the Day instantly right from your browser toolbar, with the Culver's FOD Chrome Extension! 
 
