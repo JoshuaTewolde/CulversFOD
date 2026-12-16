@@ -1,0 +1,36 @@
+// GENERATED from core/src by scripts/sync-core.mjs. Edit core/src, then run `npm run sync-core`.
+// Every Flavor of the Day Culver's has offered recently, for flavor pickers.
+// Add new flavors here (then `npm run sync-core`); unlisted flavors still work everywhere.
+export const KNOWN_FLAVORS = Object.freeze([
+    "Andes Mint Avalanche",
+    "Butter Pecan",
+    "Caramel Cashew",
+    "Caramel Chocolate Pecan",
+    "Caramel Fudge Cookie Dough",
+    "Caramel Peanut Buttercup",
+    "Caramel Pecan",
+    "Caramel Turtle",
+    "Chocolate Caramel Twist",
+    "Chocolate Covered Strawberry",
+    "Chocolate Heath Crunch",
+    "Chocolate Volcano",
+    "Crazy for Cookie Dough",
+    "Dark Chocolate Decadence",
+    "Dark Chocolate PB Crunch",
+    "Devil's Food Cake",
+    "Double Strawberry",
+    "Georgia Peach",
+    "Mint Cookie",
+    "Mint Explosion",
+    "OREO® Cookie Cheesecake",
+    "OREO® Cookie Overload",
+    "Pumpkin Pecan",
+    "Raspberry Cheesecake",
+    "Raspberry Cream",
+    "Really Reese's",
+    "Salted Double Caramel Pecan",
+    "Snickers Swirl",
+    "Turtle",
+    "Turtle Cheesecake",
+    "Turtle Dove"
+]);

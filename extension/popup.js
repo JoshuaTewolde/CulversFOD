@@ -1,3 +1,5 @@
+import { fetchRestaurant, upcoming, flavorKey, slugOf, restaurantUrl } from "./lib/core/index.js";
+
 let locations = [];
 let currentIndex = 0;
 const flavorCache = new Map(); // url -> { flavorName, flavorImage }
@@ -35,17 +37,15 @@ const FOD_IMAGES = {
     "Turtle Cheesecake": "images/img-Turtle-Cheesecake.Cake-Cone2.avif",
     "Turtle Dove": "images/img-Turtle-Dove2.avif",
 };
+// Looked up loosely, so "Oreo® Cookie Overload" still finds its photo.
+const LOCAL_IMAGES = new Map(Object.entries(FOD_IMAGES).map(([name, src]) => [flavorKey(name), src]));
 
 // Normalize legacy string URLs vs new location objects
 function normalizeLocation(item) {
     if (typeof item === "string") {
-        const slug = item.replace("https://www.culvers.com/restaurants/", "").replace(/\/$/, "");
+        const slug = slugOf(item);
         const formatted = slug.split("-").map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(" ");
-        return {
-            slug: slug,
-            name: formatted,
-            url: item.startsWith("http") ? item : `https://www.culvers.com/restaurants/${slug}`
-        };
+        return { slug, name: formatted, url: restaurantUrl(slug) };
     }
     return item;
 }
@@ -127,9 +127,9 @@ function updateNavButtonsState() {
 
 async function loadFlavor(index) {
     const loc = locations[index];
-    const baseUrl = loc.url || `https://www.culvers.com/restaurants/${loc.slug}`;
-    const slug = loc.slug || baseUrl.replace("https://www.culvers.com/restaurants/", "").replace(/\/$/, "");
-    const calendarUrl = `https://www.culvers.com/restaurants/${slug}?tab=current`;
+    const slug = slugOf(loc);
+    const baseUrl = restaurantUrl(slug);
+    const calendarUrl = restaurantUrl(slug, "current");
     const displayName = loc.name || slug.replace(/-/g, " ");
 
     document.getElementById("locationName").textContent = displayName;
@@ -149,26 +149,17 @@ async function loadFlavor(index) {
     imgEl.src = "";
 
     try {
-        const response = await fetch(baseUrl);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const html = await response.text();
+        const { todayFlavor } = upcoming(await fetchRestaurant(slug), { days: 1 });
 
-        // 1. Extract flavor name from HTML
-        const flavorMatch = html.match(/<h2[^>]*>(.*?)<\/h2>/i);
-        let flavorName = flavorMatch ? flavorMatch[1].trim() : "Flavor of the Day";
-
-        // Clean HTML entities
-        flavorName = decodeHTMLEntities(flavorName);
-
-        // 2. Look up image from our local dictionary
-        let flavorImage = FOD_IMAGES[flavorName] || "";
-
-        // Fallback: check if CDN image URL is present in the HTML
-        if (!flavorImage) {
-            const cdnMatch = html.match(/https:\/\/cdn\.culvers\.com\/menu-item-detail\/([^"'\s>]+)/i);
-            if (cdnMatch) {
-                flavorImage = `https://cdn.culvers.com/menu-item-detail/${cdnMatch[1]}`;
-            }
+        let flavorName, flavorImage = "";
+        if (!todayFlavor) {
+            flavorName = "Flavor of the Day";
+        } else if (todayFlavor.closed) {
+            flavorName = todayFlavor.note ? `Closed today: ${todayFlavor.note}` : "Closed today";
+        } else {
+            flavorName = todayFlavor.name;
+            // Bundled photos load instantly; Culver's CDN image covers new flavors.
+            flavorImage = LOCAL_IMAGES.get(flavorKey(flavorName)) || todayFlavor.image || "";
         }
 
         // Cache result
@@ -192,10 +183,4 @@ function renderFlavor(name, imgSrc) {
     } else {
         imgEl.style.display = "none";
     }
-}
-
-function decodeHTMLEntities(text) {
-    const el = document.createElement("textarea");
-    el.innerHTML = text;
-    return el.value;
 }

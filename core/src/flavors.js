@@ -1,5 +1,5 @@
-// Every Flavor of the Day Culver's has offered recently. Generated from
-// extension/AllCulversFOD.txt; new flavors still work, this is only for pickers.
+// Every Flavor of the Day Culver's has offered recently, for flavor pickers.
+// Add new flavors here (then `npm run sync-core`); unlisted flavors still work everywhere.
 export const KNOWN_FLAVORS = Object.freeze([
     "Andes Mint Avalanche",
     "Butter Pecan",

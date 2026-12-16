@@ -1,3 +1,5 @@
+import { searchRestaurants, slugOf, restaurantUrl } from "./lib/core/index.js";
+
 let offlineLocations = [];
 let savedLocations = [];
 let debounceTimer = null;
@@ -74,12 +76,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 // Normalize location item
 function normalizeLocation(item) {
     if (typeof item === "string") {
-        const slug = item.replace("https://www.culvers.com/restaurants/", "").replace(/\/$/, "");
+        const slug = slugOf(item);
         const match = offlineLocations.find(l => l.slug === slug);
         return {
             slug: slug,
             name: match ? match.name : slug.replace(/-/g, " "),
-            url: item.startsWith("http") ? item : `https://www.culvers.com/restaurants/${slug}`,
+            url: restaurantUrl(slug),
             address: ""
         };
     }
@@ -243,6 +245,19 @@ function addLocation(locationObj) {
     refreshSearchResultButtons();
 }
 
+// A core search result, shaped for the results list.
+function toSearchResult(r) {
+    const a = r.address;
+    const cityLine = [a.city, [a.state, a.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+    return {
+        slug: r.slug,
+        name: r.name,
+        address: [a.street, cityLine].filter(Boolean).join(", "),
+        url: r.url,
+        flavor: r.today?.name || null,
+    };
+}
+
 // Perform hybrid search (Culver's Live Locator API + Offline Dataset)
 async function performSearch(query) {
     const spinner = document.getElementById("searchSpinner");
@@ -250,19 +265,7 @@ async function performSearch(query) {
 
     let liveResults = [];
     try {
-        const res = await fetch(`https://www.culvers.com/api/locator/getLocations?location=${encodeURIComponent(query)}`);
-        if (res.ok) {
-            const data = await res.json();
-            if (data.isSuccessful && data.data && data.data.geofences) {
-                liveResults = data.data.geofences.map(g => ({
-                    slug: g.metadata.slug,
-                    name: g.description,
-                    address: `${g.metadata.street || ''}, ${g.metadata.city || ''}, ${g.metadata.state || ''} ${g.metadata.postalCode || ''}`.replace(/^, /, '').trim(),
-                    url: `https://www.culvers.com/restaurants/${g.metadata.slug}`,
-                    flavor: g.metadata.flavorOfDayName || null
-                }));
-            }
-        }
+        liveResults = (await searchRestaurants({ query })).map(toSearchResult);
     } catch (err) {
         console.warn("Live locator search failed, falling back to offline search:", err);
     }
@@ -401,20 +404,7 @@ function handleGeolocation() {
             spinner.style.display = "block";
 
             try {
-                const res = await fetch(`https://www.culvers.com/api/locator/getLocations?lat=${lat}&long=${long}`);
-                let results = [];
-                if (res.ok) {
-                    const data = await res.json();
-                    if (data.isSuccessful && data.data && data.data.geofences) {
-                        results = data.data.geofences.map(g => ({
-                            slug: g.metadata.slug,
-                            name: g.description,
-                            address: `${g.metadata.street || ''}, ${g.metadata.city || ''}, ${g.metadata.state || ''} ${g.metadata.postalCode || ''}`.replace(/^, /, '').trim(),
-                            url: `https://www.culvers.com/restaurants/${g.metadata.slug}`,
-                            flavor: g.metadata.flavorOfDayName || null
-                        }));
-                    }
-                }
+                const results = (await searchRestaurants({ lat, lon: long })).map(toSearchResult);
                 spinner.style.display = "none";
                 renderSearchResults(results, "My Location");
             } catch (err) {
@@ -437,27 +427,27 @@ function handleManualAdd() {
     const input = document.getElementById("manualInput");
     const url = input.value.trim();
 
-    if (!url.startsWith("https://www.culvers.com/restaurants/")) {
+    if (!/^https?:\/\/(www\.)?culvers\.com\/restaurants\/[^/?#]+/i.test(url)) {
         showToast("Please enter a valid Culver's restaurant URL");
         return;
     }
 
-    const slug = url.replace("https://www.culvers.com/restaurants/", "").replace(/\/$/, "");
+    const slug = slugOf(url);
     const match = offlineLocations.find(l => l.slug === slug);
     const locObj = {
         slug: slug,
         name: match ? match.name : slug.replace(/-/g, " "),
         address: match ? `${match.city}, ${match.state}` : "",
-        url: url
+        url: restaurantUrl(slug)
     };
 
     addLocation(locObj);
     input.value = "";
 }
 
-// Toast notification helper
+// Toast notification helper (favorites.js uses it too)
 let toastTimer = null;
-function showToast(message) {
+export function showToast(message) {
     const toast = document.getElementById("toast");
     toast.textContent = message;
     toast.className = "toast show";

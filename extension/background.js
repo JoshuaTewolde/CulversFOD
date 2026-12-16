@@ -1,24 +1,4 @@
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (message.action === "fetchFlavor") {
-        fetch(message.url)
-            .then(res => res.text())
-            .then(text => sendResponse({ html: text }))
-            .catch(err => sendResponse({ error: err.toString() }));
-        return true; // keep message channel open for async sendResponse
-    }
-
-    if (message.action === "searchLocations") {
-        const queryUrl = message.query
-            ? `https://www.culvers.com/api/locator/getLocations?location=${encodeURIComponent(message.query)}`
-            : `https://www.culvers.com/api/locator/getLocations?lat=${message.lat}&long=${message.long}`;
-
-        fetch(queryUrl)
-            .then(res => res.json())
-            .then(data => sendResponse({ data }))
-            .catch(err => sendResponse({ error: err.toString() }));
-        return true;
-    }
-});
+import { fetchRestaurant, upcoming, matchFavorites, flavorKey, slugOf, todayAt, restaurantUrl } from "./lib/core/index.js";
 
 // ---------- Favorite flavor watch ----------
 // Once a day per saved location, read the flavor calendar from culvers.com.
@@ -31,66 +11,29 @@ const CULVERS_HOST = { origins: ["https://www.culvers.com/*"] };
 const DEFAULT_ICON = { 16: "images/icon16.png", 32: "images/icon32.png" };
 const FAVORITE_ICON = { 16: "images/icon16-favorite.png", 32: "images/icon32-favorite.png" };
 
-function localDateString(d = new Date()) {
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function upcomingDates(days) {
-    const out = [];
-    const d = new Date();
-    for (let i = 0; i < days; i++) {
-        out.push(localDateString(d));
-        d.setDate(d.getDate() + 1);
-    }
-    return out;
-}
-
-// "OREO® Cookie Overload" and "Oreo cookie overload" should match.
-function flavorKey(name) {
-    return String(name).normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[®™©�]/g, "")
-        .replace(/&/g, "and").toLowerCase().replace(/[^a-z0-9]+/g, "");
-}
-
-function slugOf(loc) {
-    if (typeof loc === "string") return loc.replace("https://www.culvers.com/restaurants/", "").replace(/\/$/, "");
-    return loc.slug || (loc.url || "").replace("https://www.culvers.com/restaurants/", "").replace(/\/$/, "");
-}
-
 function nameOf(loc, slug) {
     return (typeof loc === "object" && loc.name) || slug.replace(/-/g, " ");
 }
 
-// Reads [{date, name}] from the calendar data embedded in a restaurant page.
-function parseCalendar(html) {
-    const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
-    if (!m) throw new Error("No calendar data on restaurant page");
-    const custom = JSON.parse(m[1])?.props?.pageProps?.page?.customData || {};
-    const out = new Map();
-    for (const f of custom.restaurantCalendar?.flavors || []) {
-        if (f?.onDate && f?.title) out.set(f.onDate.slice(0, 10), f.title);
-    }
-    for (const f of custom.restaurantDetails?.flavors || []) {
-        const date = f?.calendarDate?.slice(0, 10);
-        if (date && f?.name && !out.has(date)) out.set(date, f.name);
-    }
-    return [...out].map(([date, name]) => ({ date, name }));
-}
-
-async function getCalendar(slug, cache, today) {
+// One restaurant fetch per location per day; on failure keep what we had and
+// don't retry until tomorrow.
+async function getCalendar(slug, cache, localToday) {
     const cached = cache[slug];
-    if (cached && cached.fetchedOn === today) return cached.entries;
+    // (Caches from before 1.1 have no `flavors`; treat them as stale.)
+    if (cached?.flavors && cached.fetchedOn === localToday) return cached;
     try {
-        const res = await fetch(`https://www.culvers.com/restaurants/${encodeURIComponent(slug)}?tab=upcoming`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const entries = parseCalendar(await res.text()).filter(e => e.date >= today);
-        cache[slug] = { fetchedOn: today, entries };
-        return entries;
+        const parsed = await fetchRestaurant(slug);
+        const restaurantToday = todayAt(parsed.restaurant.utcOffset);
+        cache[slug] = {
+            fetchedOn: localToday,
+            utcOffset: parsed.restaurant.utcOffset,
+            flavors: parsed.flavors.filter(f => f.date >= restaurantToday),
+        };
     } catch (err) {
         console.error(`Flavor calendar failed for ${slug}:`, err);
-        // Don't retry until tomorrow; keep whatever we had.
-        cache[slug] = { fetchedOn: today, entries: cached?.entries || [] };
-        return cache[slug].entries;
+        cache[slug] = { fetchedOn: localToday, utcOffset: cached?.utcOffset ?? null, flavors: cached?.flavors || [] };
     }
+    return cache[slug];
 }
 
 let watchRunning = null;
@@ -103,15 +46,12 @@ function checkFavorites() {
 async function runFavoriteCheck() {
     const { locations = [], favoriteFlavors = [], notifyFavorites = true } =
         await chrome.storage.sync.get({ locations: [], favoriteFlavors: [], notifyFavorites: true });
-    const wanted = new Set(favoriteFlavors.map(flavorKey));
-
-    if (wanted.size === 0 || locations.length === 0 || !(await chrome.permissions.contains(CULVERS_HOST))) {
+    if (favoriteFlavors.length === 0 || locations.length === 0 || !(await chrome.permissions.contains(CULVERS_HOST))) {
         await setFavoriteIcon([]);
         return;
     }
 
-    const today = localDateString();
-    const dates = new Set(upcomingDates(LOOKAHEAD_DAYS));
+    const today = todayAt(null); // the browser's own date, for once-a-day bookkeeping
     const store = await chrome.storage.local.get({ calendarCache: {}, notifiedFavorites: {} });
     const cache = store.calendarCache;
     const notified = store.notifiedFavorites;
@@ -122,10 +62,11 @@ async function runFavoriteCheck() {
         const slug = slugOf(loc);
         if (!slug || slugs.has(slug)) continue;
         slugs.add(slug);
-        for (const e of await getCalendar(slug, cache, today)) {
-            if (dates.has(e.date) && wanted.has(flavorKey(e.name))) {
-                matches.push({ slug, location: nameOf(loc, slug), date: e.date, name: e.name });
-            }
+        const calendar = await getCalendar(slug, cache, today);
+        // Flavor dates are the restaurant's own, so its "today" flips at its midnight.
+        const view = upcoming({ restaurant: { utcOffset: calendar.utcOffset }, flavors: calendar.flavors }, { days: LOOKAHEAD_DAYS });
+        for (const f of matchFavorites(view.flavors, favoriteFlavors)) {
+            matches.push({ slug, location: nameOf(loc, slug), date: f.date, name: f.name, isToday: f.date === view.today });
         }
     }
 
@@ -138,19 +79,19 @@ async function runFavoriteCheck() {
             const key = `${m.slug}|${m.date}|${flavorKey(m.name)}`;
             if (notified[key]) continue;
             notified[key] = m.date;
-            const when = m.date === today ? "today"
+            const when = m.isToday ? "today"
                 : new Date(`${m.date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
             chrome.notifications.create(`fav|${m.slug}|${m.date}|${Date.now()}`, {
                 type: "basic",
                 iconUrl: "images/icon128-favorite.png",
-                title: m.date === today ? `${m.name} is today's flavor` : `${m.name} is coming ${when}`,
+                title: m.isToday ? `${m.name} is today's flavor` : `${m.name} is coming ${when}`,
                 message: `at ${m.location}`,
             });
         }
     }
 
     await chrome.storage.local.set({ calendarCache: cache, notifiedFavorites: notified });
-    await setFavoriteIcon(matches.filter(m => m.date === today));
+    await setFavoriteIcon(matches.filter(m => m.isToday));
 }
 
 async function setFavoriteIcon(todayMatches) {
@@ -167,7 +108,7 @@ async function setFavoriteIcon(todayMatches) {
 chrome.notifications.onClicked.addListener(id => {
     const [kind, slug] = id.split("|");
     if (kind !== "fav") return;
-    chrome.tabs.create({ url: `https://www.culvers.com/restaurants/${slug}?tab=upcoming` });
+    chrome.tabs.create({ url: restaurantUrl(slug, "upcoming") });
     chrome.notifications.clear(id);
 });
 

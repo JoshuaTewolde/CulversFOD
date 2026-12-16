@@ -1,15 +1,15 @@
 // Favorite Flavors on the options page. The background script watches saved
 // locations for these flavors (icon color and notifications).
 
+import { KNOWN_FLAVORS } from "./lib/core/flavors.js";
+import { showToast } from "./options.js";
+
 let favoriteFlavors = [];
 let flavorChoices = [];
 
 document.addEventListener("DOMContentLoaded", async () => {
-    const [list, stored] = await Promise.all([
-        fetch("AllCulversFOD.txt").then(r => r.text()).catch(() => ""),
-        chrome.storage.sync.get({ favoriteFlavors: [], notifyFavorites: true }),
-    ]);
-    flavorChoices = list.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const stored = await chrome.storage.sync.get({ favoriteFlavors: [], notifyFavorites: true });
+    flavorChoices = [...KNOWN_FLAVORS];
     favoriteFlavors = stored.favoriteFlavors;
     for (const f of favoriteFlavors) if (!flavorChoices.includes(f)) flavorChoices.push(f);
     renderFavorites();
