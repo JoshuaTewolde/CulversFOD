@@ -15,7 +15,8 @@ await mkdir(dest, { recursive: true });
 for (const name of (await readdir(src)).filter(n => n.endsWith(".js"))) {
     const want = header + await readFile(src + name, "utf8");
     const have = await readFile(dest + name, "utf8").catch(() => null);
-    if (have === want) continue;
+    const norm = s => s?.replace(/\r\n/g, "\n");
+    if (norm(have) === norm(want)) continue; // git may convert line endings on checkout
     if (check) stale.push(name);
     else { await writeFile(dest + name, want); console.log(`synced ${name}`); }
 }
