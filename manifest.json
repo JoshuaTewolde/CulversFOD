@@ -3,7 +3,7 @@
   "name": "Culver's FOD",
   "version": "1.0",
   "description": "View your Culver's Flavor of the Day. Yum.",
-  "permissions": ["storage"],
+  "permissions": ["storage", "alarms", "notifications"],
   "host_permissions": [
     "https://www.culvers.com/*"
   ],

@@ -399,6 +399,73 @@
             border-top: 1px solid var(--border);
         }
 
+        /* Favorite flavors */
+        .choice-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .choice {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 10px;
+            font-size: 13px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            user-select: none;
+            color: var(--text-secondary);
+        }
+
+        .choice:has(input:checked) {
+            border-color: var(--primary);
+            background: var(--primary-subtle);
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .choice input {
+            accent-color: var(--primary);
+            margin: 0;
+        }
+
+        .other-flavor-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .text-input {
+            flex: 1;
+            padding: 9px 12px;
+            font-size: 14px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            outline: none;
+            color: var(--text);
+        }
+
+        .text-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(0, 86, 150, 0.12);
+        }
+
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 16px;
+            font-size: 13px;
+            color: var(--text-secondary);
+            cursor: pointer;
+        }
+
+        .toggle-row input {
+            accent-color: var(--primary);
+        }
+
         .toast {
             position: fixed;
             bottom: 20px;
@@ -487,10 +554,31 @@
             No locations saved yet. Use the search above to add your local Culver's.
         </div>
     </div>
+
+    <!-- Favorite Flavors Section -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Favorite Flavors</h2>
+            <span id="favoriteCount" style="font-size: 13px; color: var(--text-muted);">(0)</span>
+        </div>
+        <p class="card-desc">When a favorite is the Flavor of the Day at one of your saved locations, the toolbar icon turns blue. You can also get a notification when one is coming up in the next week.</p>
+
+        <div id="favoriteList" class="choice-list"></div>
+        <div class="other-flavor-row">
+            <input type="text" id="otherFlavorInput" class="text-input" placeholder="Another flavor, e.g. OREO Reese's Cheesecake" maxlength="80">
+            <button type="button" id="addOtherFlavorBtn" class="btn btn-secondary">Add</button>
+        </div>
+
+        <label class="toggle-row">
+            <input type="checkbox" id="notifyFavorites">
+            Notify me when a favorite is coming up
+        </label>
+    </div>
 </div>
 
 <div id="toast" class="toast"></div>
 
 <script src="options.js"></script>
+<script src="favorites.js"></script>
 </body>
 </html>
