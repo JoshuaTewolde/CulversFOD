@@ -1,0 +1,8 @@
+{
+  "name": "culversfod",
+  "private": true,
+  "workspaces": ["core", "backend"],
+  "scripts": {
+    "test": "npm test --workspaces --if-present"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "@culversfod/core",
+  "version": "1.0.0",
+  "description": "Shared Culver's Flavor of the Day fetching and parsing.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./flavors": "./src/flavors.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "smoke": "node test/live-smoke.mjs"
+  }
+}
