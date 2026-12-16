@@ -2,5 +2,15 @@ name = "culversfod-api"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
-# Once the domain is on Cloudflare, uncomment and set it, e.g. api.yourdomain.com:
-# routes = [{ pattern = "api.example.com", custom_domain = true }]
+# Served only at the custom domain; the *.workers.dev address is off because the
+# edge cache doesn't work there.
+workers_dev = false
+routes = [{ pattern = "api.culversfod.com", custom_domain = true }]
+
+# Daily health check of culvers.com parsing, 14:00 UTC (morning in Culver's time zones).
+[triggers]
+crons = ["0 14 * * *"]
+
+# Workers Logs (free tier): lets us read health-check results and errors in the dashboard.
+[observability]
+enabled = true

@@ -4,6 +4,7 @@
 // Note: Cloudflare ignores the cache on *.workers.dev; it works on a custom domain.
 
 import { handle } from "./handler.js";
+import { healthCheck, reportHealth } from "./health.js";
 
 const edgeCache = {
     key: k => new Request(`https://cache.culversfod.internal/${encodeURIComponent(k)}`),
@@ -21,5 +22,10 @@ const edgeCache = {
 export default {
     async fetch(request) {
         return handle(request, { cache: edgeCache });
+    },
+
+    // Cron trigger (see wrangler.toml): daily check that culvers.com still parses.
+    async scheduled(controller, env, ctx) {
+        ctx.waitUntil(healthCheck().then(result => reportHealth(result, { webhookUrl: env.HEALTH_WEBHOOK_URL })));
     },
 };
