@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
-    "test": "node --test test/*.test.js"
+    "deploy": "wrangler deploy -c crawler.wrangler.toml && wrangler deploy",
+    "test": "node --test test/*.test.js",
+    "query": "node scripts/query.mjs"
   },
   "dependencies": {
     "@culversfod/core": "*"

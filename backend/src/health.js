@@ -3,12 +3,13 @@
 // search: scheduled runs get the same 10 ms CPU budget as requests on the free plan.
 
 import { fetchRestaurant, searchRestaurants, upcoming } from "@culversfod/core";
+import { crawlStatus } from "./crawl.js";
 
 const PROBE_RESTAURANT = "madison-northport";
 const PROBE_SEARCH = "53704";
 const HEADERS = { "User-Agent": "CulversFOD/1.0 (unofficial fan project; daily health check)" };
 
-// env: { fetch, now }. Returns { ok, problems[], summary }.
+// env: { fetch, now, db }. Returns { ok, problems[], summary }.
 export async function healthCheck(env = {}) {
     const fetch = env.fetch || globalThis.fetch;
     const now = env.now ? env.now() : new Date();
@@ -34,6 +35,17 @@ export async function healthCheck(env = {}) {
         else if (!results[0].today?.name) problems.push("locator results missing today's flavor");
     } catch (err) {
         problems.push(`locator search: ${err.message}`);
+    }
+
+    if (env.db) {
+        try {
+            const c = await crawlStatus(env.db, { now });
+            summary.crawl = c;
+            if (c.active > 0 && c.stale > c.active * 0.05) problems.push(`crawl is behind: ${c.stale} of ${c.active} restaurants not checked in 48h`);
+            if (c.active > 0 && c.failing > c.active * 0.05) problems.push(`${c.failing} of ${c.active} restaurants failed their last crawl`);
+        } catch (err) {
+            problems.push(`crawl status: ${err.message}`);
+        }
     }
 
     return { ok: problems.length === 0, problems, summary, checkedAt: now.toISOString() };

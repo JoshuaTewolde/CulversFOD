@@ -190,19 +190,59 @@ export class NotFoundError extends Error {
     constructor(message) { super(message); this.name = "NotFoundError"; }
 }
 
+// culvers.com's origin randomly (~1-3% of requests) renders another restaurant's
+// page: a normal 200, no redirect, a CDN cache miss. Such a page is never trusted;
+// it's retried once right away, and if that is wrong too the error goes to the
+// caller (the crawler backs off and retries later; the API returns an error).
 export async function fetchRestaurant(slug, { fetch = globalThis.fetch, headers } = {}) {
     slug = slugOf(slug);
     if (!/^[a-z0-9_-]+$/i.test(slug)) throw new NotFoundError(`Bad restaurant slug: ${slug}`);
+    try {
+        return await fetchRestaurantOnce(slug, fetch, headers);
+    } catch (err) {
+        if (!(err instanceof WrongRestaurantError)) throw err;
+        return fetchRestaurantOnce(slug, fetch, headers);
+    }
+}
+
+async function fetchRestaurantOnce(slug, fetch, headers) {
     const res = await fetch(restaurantUrl(slug, "upcoming"), { headers });
     if (res.status === 404) throw new NotFoundError(`No restaurant "${slug}"`);
     if (!res.ok) throw new Error(`culvers.com returned HTTP ${res.status}`);
-    return parseRestaurantPage(await res.text());
+    const parsed = parseRestaurantPage(await res.text());
+    // A redirect to a renamed restaurant's new URL is fine.
+    const got = parsed.restaurant.slug?.toLowerCase();
+    const finalSlug = res.url ? slugOf(res.url).toLowerCase() : "";
+    if (got && got !== slug.toLowerCase() && got !== finalSlug) {
+        throw new WrongRestaurantError(`Asked culvers.com for "${slug}" but got the page for "${parsed.restaurant.slug}"`);
+    }
+    return parsed;
+}
+
+export class WrongRestaurantError extends Error {
+    constructor(message) { super(message); this.name = "WrongRestaurantError"; }
 }
 
 export async function searchRestaurants(search, { fetch = globalThis.fetch, headers, limit } = {}) {
     const res = await fetch(locatorUrl(search, limit), { headers });
     if (!res.ok) throw new Error(`Culver's locator returned HTTP ${res.status}`);
     return parseLocatorResponse(await res.json());
+}
+
+// Every restaurant slug listed in culvers.com's sitemap (about 1,100).
+export function parseSitemapRestaurants(xml) {
+    const slugs = new Set();
+    for (const m of String(xml).matchAll(/<loc>\s*https?:\/\/(?:www\.)?culvers\.com\/restaurants\/([^<\s]+?)\/?\s*<\/loc>/gi)) {
+        const slug = slugOf(m[1]);
+        if (/^[a-z0-9_-]+$/i.test(slug)) slugs.add(slug.toLowerCase());
+    }
+    return [...slugs].sort();
+}
+
+export async function fetchRestaurantSlugs({ fetch = globalThis.fetch, headers } = {}) {
+    const res = await fetch(`${CULVERS_ORIGIN}/sitemap.xml`, { headers });
+    if (!res.ok) throw new Error(`culvers.com sitemap returned HTTP ${res.status}`);
+    return parseSitemapRestaurants(await res.text());
 }
 
 // ---------- Views ----------

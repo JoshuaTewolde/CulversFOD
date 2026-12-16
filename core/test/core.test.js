@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
     parseRestaurantPage, parseLocatorResponse, flavorKey, slugOf, todayAt, addDays,
-    upcoming, matchFavorites, locatorUrl, fetchRestaurant, NotFoundError, ParseError,
+    upcoming, matchFavorites, locatorUrl, fetchRestaurant, NotFoundError, ParseError, parseSitemapRestaurants, WrongRestaurantError,
 } from "../src/index.js";
 
 // Hand-built to match the shape of culvers.com's restaurant page data.
@@ -125,6 +125,51 @@ test("parseLocatorResponse", () => {
     assert.equal(list[0].lon, -89.37);
     assert.equal(list[0].today.name, "Caramel Peanut Buttercup");
     assert.equal(list[0].today.image, "https://cdn.culvers.com/menu-item-detail/caramel-peanut-butter.png");
+});
+
+test("parseSitemapRestaurants keeps only restaurant pages", () => {
+    const xml = `<urlset>
+        <url><loc>https://www.culvers.com/</loc></url>
+        <url><loc>https://www.culvers.com/restaurants/madison-northport</loc></url>
+        <url><loc>https://www.culvers.com/restaurants/comstock_park/</loc></url>
+        <url><loc>https://www.culvers.com/restaurants/madison-northport</loc></url>
+        <url><loc>https://www.culvers.com/flavor-of-the-day/turtle</loc></url>
+    </urlset>`;
+    assert.deepEqual(parseSitemapRestaurants(xml), ["comstock_park", "madison-northport"]);
+});
+
+test("fetchRestaurant rejects another restaurant's page", async () => {
+    const other = page({ restaurantDetails: { ...details, urlSlug: "west-baraboo" }, restaurantCalendar: calendar });
+    const fetchOther = async () => new Response(other);
+    await assert.rejects(fetchRestaurant("lenexa", { fetch: fetchOther }), WrongRestaurantError);
+    const ok = await fetchRestaurant("west-baraboo", { fetch: fetchOther });
+    assert.equal(ok.restaurant.slug, "west-baraboo");
+    // Following a redirect to a renamed restaurant is fine.
+    const redirected = async () => Object.defineProperty(new Response(other), "url", { value: "https://www.culvers.com/restaurants/west-baraboo" });
+    assert.equal((await fetchRestaurant("old-name", { fetch: redirected })).restaurant.slug, "west-baraboo");
+});
+
+test("fetchRestaurant retries a wrong page once, then gives up", async () => {
+    const wrong = page({ restaurantDetails: { ...details, urlSlug: "south-haven" }, restaurantCalendar: calendar });
+    const right = page({ restaurantDetails: { ...details, urlSlug: "chanhassen" }, restaurantCalendar: calendar });
+
+    // Wrong, then right: the retry succeeds.
+    let calls = 0;
+    const flaky = async () => new Response(calls++ === 0 ? wrong : right);
+    assert.equal((await fetchRestaurant("chanhassen", { fetch: flaky })).restaurant.slug, "chanhassen");
+    assert.equal(calls, 2);
+
+    // Wrong twice: error, and no third request.
+    calls = 0;
+    const alwaysWrong = async () => { calls++; return new Response(wrong); };
+    await assert.rejects(fetchRestaurant("chanhassen", { fetch: alwaysWrong }), WrongRestaurantError);
+    assert.equal(calls, 2);
+
+    // Other errors aren't retried.
+    calls = 0;
+    const down = async () => { calls++; return new Response("", { status: 500 }); };
+    await assert.rejects(fetchRestaurant("chanhassen", { fetch: down }), /HTTP 500/);
+    assert.equal(calls, 1);
 });
 
 test("fetchRestaurant maps 404 and rejects bad slugs", async () => {

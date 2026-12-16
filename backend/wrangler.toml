@@ -7,9 +7,27 @@ compatibility_date = "2026-12-01"
 workers_dev = false
 routes = [{ pattern = "api.culversfod.com", custom_domain = true }]
 
-# Daily health check of culvers.com parsing, 14:00 UTC (morning in Culver's time zones).
+# Cron triggers (UTC), dispatched by expression in src/index.js:
+#   every minute     crawl the restaurant checked longest ago (all ~1,130 daily)
+#   daily 14:00      health check of culvers.com parsing
+#   Mondays 09:00    refresh the restaurant list from culvers.com's sitemap
 [triggers]
-crons = ["0 14 * * *"]
+crons = ["* * * * *", "0 14 * * *", "0 9 * * 1"]
+
+# culvers.com fetching for the crons happens in the US-placed crawler Worker.
+[[services]]
+binding = "CRAWLER"
+service = "culversfod-crawler"
+
+[vars]
+# Set to "false" and deploy to stop crawling culvers.com immediately.
+CRAWL_ENABLED = "true"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "culversfod"
+database_id = "8952d2cf-8bf4-4601-b131-cfd32fb745aa"
+migrations_dir = "migrations"
 
 # Workers Logs (free tier): lets us read health-check results and errors in the dashboard.
 [observability]

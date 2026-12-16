@@ -1,0 +1,21 @@
+# The crawler Worker (see src/crawler.js). Deploy with `npm run deploy -w backend`,
+# which deploys this first, then the API Worker that calls it.
+name = "culversfod-crawler"
+main = "src/crawler.js"
+compatibility_date = "2026-12-01"
+
+# No public address: only the API Worker reaches it, through its CRAWLER binding.
+workers_dev = false
+
+# Run near a US region so culvers.com (which refuses non-US visitors) answers.
+[placement]
+region = "aws:us-east-1"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "culversfod"
+database_id = "8952d2cf-8bf4-4601-b131-cfd32fb745aa"
+migrations_dir = "migrations"
+
+[observability]
+enabled = true
