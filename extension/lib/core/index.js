@@ -178,7 +178,10 @@ export function parseRestaurantPage(html) {
     };
 
     const flavors = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
-    return { restaurant, flavors };
+    // The calendar names its own restaurant; it can disagree with the details
+    // (see fetchRestaurant).
+    const calendarFor = custom.restaurantCalendar?.restaurant?.slug || null;
+    return { restaurant, flavors, calendarFor };
 }
 
 // Reads a locator API response into a list of restaurants, nearest first, each
@@ -218,16 +221,19 @@ export class NotFoundError extends Error {
 
 // culvers.com's origin randomly (~1-3% of requests) renders another restaurant's
 // page: a normal 200, no redirect, a CDN cache miss. Such a page is never trusted;
-// it's retried once right away, and if that is wrong too the error goes to the
-// caller (the crawler backs off and retries later; the API returns an error).
+// it's retried right away, up to FETCH_ATTEMPTS tries in all, and if every one is
+// wrong the error goes to the caller (the crawler backs off and retries later; the API returns an error).
+export const FETCH_ATTEMPTS = 3;
+
 export async function fetchRestaurant(slug, { fetch = globalThis.fetch, headers } = {}) {
     slug = slugOf(slug);
     if (!/^[a-z0-9_-]+$/i.test(slug)) throw new NotFoundError(`Bad restaurant slug: ${slug}`);
-    try {
-        return await fetchRestaurantOnce(slug, fetch, headers);
-    } catch (err) {
-        if (!(err instanceof WrongRestaurantError)) throw err;
-        return fetchRestaurantOnce(slug, fetch, headers);
+    for (let attempt = 1; ; attempt++) {
+        try {
+            return await fetchRestaurantOnce(slug, fetch, headers);
+        } catch (err) {
+            if (!(err instanceof WrongRestaurantError) || attempt >= FETCH_ATTEMPTS) throw err;
+        }
     }
 }
 
@@ -236,11 +242,16 @@ async function fetchRestaurantOnce(slug, fetch, headers) {
     if (res.status === 404) throw new NotFoundError(`No restaurant "${slug}"`);
     if (!res.ok) throw new Error(`culvers.com returned HTTP ${res.status}`);
     const parsed = parseRestaurantPage(await res.text());
-    // A redirect to a renamed restaurant's new URL is fine.
-    const got = parsed.restaurant.slug?.toLowerCase();
+    // Both the restaurant details and the flavor calendar must be for the
+    // restaurant asked for: culvers.com has served correct details with another
+    // restaurant's calendar. A redirect to a renamed restaurant's new URL is fine.
     const finalSlug = res.url ? slugOf(res.url).toLowerCase() : "";
-    if (got && got !== slug.toLowerCase() && got !== finalSlug) {
+    const ours = s => !s || s.toLowerCase() === slug.toLowerCase() || s.toLowerCase() === finalSlug;
+    if (!ours(parsed.restaurant.slug)) {
         throw new WrongRestaurantError(`Asked culvers.com for "${slug}" but got the page for "${parsed.restaurant.slug}"`);
+    }
+    if (!ours(parsed.calendarFor)) {
+        throw new WrongRestaurantError(`Asked culvers.com for "${slug}" but got the flavor calendar for "${parsed.calendarFor}"`);
     }
     return parsed;
 }

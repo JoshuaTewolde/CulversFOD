@@ -1,3 +1,4 @@
+-- live (cheap, and needs fresh data)
 -- Crawl coverage and failures.
 SELECT
     COUNT(*) AS active_restaurants,

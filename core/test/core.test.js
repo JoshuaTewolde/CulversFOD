@@ -169,27 +169,43 @@ test("fetchRestaurant rejects another restaurant's page", async () => {
     assert.equal((await fetchRestaurant("old-name", { fetch: redirected })).restaurant.slug, "west-baraboo");
 });
 
-test("fetchRestaurant retries a wrong page once, then gives up", async () => {
+test("fetchRestaurant retries a wrong page up to 3 tries in all, then gives up", async () => {
     const wrong = page({ restaurantDetails: { ...details, urlSlug: "south-haven" }, restaurantCalendar: calendar });
     const right = page({ restaurantDetails: { ...details, urlSlug: "chanhassen" }, restaurantCalendar: calendar });
 
-    // Wrong, then right: the retry succeeds.
+    // Wrong twice, then right: the last retry succeeds.
     let calls = 0;
-    const flaky = async () => new Response(calls++ === 0 ? wrong : right);
+    const flaky = async () => new Response(calls++ < 2 ? wrong : right);
     assert.equal((await fetchRestaurant("chanhassen", { fetch: flaky })).restaurant.slug, "chanhassen");
-    assert.equal(calls, 2);
+    assert.equal(calls, 3);
 
-    // Wrong twice: error, and no third request.
+    // Wrong three times: error, and no fourth request.
     calls = 0;
     const alwaysWrong = async () => { calls++; return new Response(wrong); };
     await assert.rejects(fetchRestaurant("chanhassen", { fetch: alwaysWrong }), WrongRestaurantError);
-    assert.equal(calls, 2);
+    assert.equal(calls, 3);
 
     // Other errors aren't retried.
     calls = 0;
     const down = async () => { calls++; return new Response("", { status: 500 }); };
     await assert.rejects(fetchRestaurant("chanhassen", { fetch: down }), /HTTP 500/);
     assert.equal(calls, 1);
+});
+
+test("fetchRestaurant rejects another restaurant's calendar, even with the right details", async () => {
+    const cal = slug => ({ ...calendar, restaurant: { id: 1, title: "x", slug } });
+    const mixed = page({ restaurantDetails: details, restaurantCalendar: cal("conroe") });
+    const right = page({ restaurantDetails: details, restaurantCalendar: cal("testville-main-st") });
+
+    let calls = 0;
+    const alwaysMixed = async () => { calls++; return new Response(mixed); };
+    await assert.rejects(fetchRestaurant("testville-main-st", { fetch: alwaysMixed }), /flavor calendar for "conroe"/);
+    assert.equal(calls, 3, "three tries");
+
+    const parsed = await fetchRestaurant("testville-main-st", { fetch: async () => new Response(right) });
+    assert.equal(parsed.calendarFor, "testville-main-st");
+    // Pages without a calendar owner (older layout) are still accepted.
+    assert.equal((await fetchRestaurant("testville-main-st", { fetch: async () => new Response(page({ restaurantDetails: details, restaurantCalendar: calendar })) })).calendarFor, null);
 });
 
 test("fetchRestaurant maps 404 and rejects bad slugs", async () => {
